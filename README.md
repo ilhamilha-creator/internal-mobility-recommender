@@ -1,12 +1,36 @@
-# intern-mobility-recsys
+# internal-mobility-recommender
+
+[![CI](https://github.com/ilhamilha-creator/internal-mobility-recommender/actions/workflows/ci.yml/badge.svg)](https://github.com/ilhamilha-creator/internal-mobility-recommender/actions)
 
 Moteur intelligent de mobilité interne, d'upskilling et de matching de projets
 internes — HR Tech / EdTech B2B. Pipeline de recommandation 2 étapes
-(retrieval → ranking multi-tâche → exploration/équité/explications vérifiables).
+(retrieval → ranking multi-tâche → exploration/équité/explications vérifiables),
+avec couche IA conversationnelle **grounded** (le LLM reformule, le ML décide).
+
+## Résultats (holdout temporel, seed 42)
+
+| Étape | NDCG@10 | Recall@10 |
+|---|---|---|
+| Popularité (baseline) | 0.228 | 0.304 |
+| Content-based | 0.121 | 0.170 |
+| ALS (collaboratif) | 0.413 | 0.608 |
+| **Retrieval + ensemble** | **0.631** | **0.707** |
+| SASRec (séquentiel) | 0.630 | 0.711 |
+| DCN multi-tâche | 0.294 | 0.533 |
+| LinUCB (exploration) | 0.629 | 0.697 |
+| Rerank final (MMR + quota) | 0.536 | 0.712 |
+
+IC bootstrap 95 % et segments (cold/hot, site, seniority, genre) dans
+`experiments/eval_results.json` ; OPE IPS/DR dans `experiments/ope_results.json`.
 
 ## Stack
 Python 3.11+ · PyTorch · FastAPI · pytest · FAISS (optionnel) · React + Vite +
 TypeScript + Tailwind · WeasyPrint (rapport PDF) · MLflow-ready artifacts.
+
+## Prérequis
+- Python 3.11+ (`py -3.14` utilisé ici), Node 18+ pour le frontend
+- Optionnel : Ollama (provider LLM local, recommandé en prod) ou clé Groq
+  (`setx LLM_API_KEY gsk_...`) pour l'assistant conversationnel
 
 ## Démarrage rapide (Windows)
 ```bat
@@ -37,8 +61,9 @@ src/
                segments (cold/hot, site, seniority, genre), OPE IPS+DR
   api/         FastAPI : /recommend, /explain, /match, /lab/*, /simulate
   report/      génération HTML → PDF
-web/           React + Vite + TS + Tailwind (3 vues : collaborateur, RH, labo ML)
-tests/         unitaire + intégration + anti-fuite + groundedness
+web/           React + Vite + TS + Tailwind (4 vues : collaborateur, RH/manager,
+               assistant IA, labo ML)
+tests/         unitaire + intégration + anti-fuite + golden + groundedness
 config/        config.yaml (toutes les hyperparamètres)
 experiments/   eval_results.json, ope_results.json (chiffres réels des runs)
 artifacts/     scores_*.npz, facteurs, index
@@ -118,28 +143,44 @@ make retrain   # = feedback-ingest + train + eval + ope + precompute
 
 ### Assistant conversationnel (RAG grounded + reco chat)
 
-`POST /api/chat` — questions en langage naturel. Le LLM **ne décide jamais** :
+`POST /api/chat` — questions en langage naturel, threads persistants
+(`chat_threads`/`chat_messages` en SQLite, sidebar historique dans l'UI).
+Le LLM **ne décide jamais** :
 
 ```
 question → intent déterministe (regex IDs USR/PRJ/FRM + mots-clés FR/EN)
+         → [si unknown] routage LLM (JSON strict, intents + IDs whitelistés)
          → faits vérifiés produits par NOTRE stack (même pipeline que
-           /recommend, /explain, /match, catalogue, stats)
+           /recommend, /explain, /match, /simulate, /lab/segments, catalogue)
          → LLM reformule les faits (provider configurable)
          → post-validation : tout ID cité doit exister dans les faits
+           (élargie aux entités du contexte de conversation)
          → sinon fallback template déterministe
 ```
 
-- **Intents** : `explain`, `reco_user`, `match`, `path`, `search`, `stats`,
-  `help`/`unknown`.
+- **11 intents** : `explain`, `reco_user`, `match`, `simulate`, `compare`,
+  `equity`, `path`, `search`, `stats`, `followup`, `help` — multi-intent
+  supporté (`explain+reco_user` sur questions composées).
+- **Dialog state** : mémoire d'entités par thread (`last_user`,
+  `last_project`) → anaphores résolues (« simule ce projet », « compare-le
+  avec USR-0009 »). Résumés rolling LLM au-delà de 12 messages.
+- **RBAC** : `equity`/`simulate` réservés manager+ quand l'auth est activée ;
+  le chat respecte `guard` comme les endpoints REST.
 - **Providers** (`config.llm`) : `openai_compat` (Groq `api.groq.com`, xAI,
   OpenAI — clé dans env `LLM_API_KEY`, jamais dans git) ou `ollama`
   (local, données RH qui ne sortent pas — **défaut prod recommandé**).
-- **Garde-fous** : `verify`-like ID check sur chaque réponse LLM, audit de
-  chaque question (`audit_log`, endpoint `/api/chat`), métriques
-  `chat_requests_total{intent,llm}`, rate-limit global, `GET /api/chat/status`
-  pour l'UI (badge LLM vs templates).
+- **Garde-fous** : validation des IDs sur chaque réponse LLM, audit de
+  chaque question (`audit_log`), feedback 👍/👎 (`POST /api/chat/feedback`),
+  métriques `chat_requests_total{intent,llm}`, rate-limit global,
+  `GET /api/chat/status` pour l'UI (badge LLM vs templates).
 - **Fallback** : provider down / clé absente / réponse invalide → templates ;
-  le chat ne tombe jamais.
+  le chat ne tombe jamais. Streaming volontairement absent : la
+  post-validation exige le texte complet avant affichage.
 - **⚠️ Conformité** : `openai_compat` envoie les faits (données collaborateurs)
   à un tiers — à n'activer qu'après validation DPO. Préférer `ollama` en prod.
-- UI : onglet « Assistant » (chat, suggestions, sources citées).
+- UI : onglet « ✦ Assistant » (sidebar historique, suggestions, IDs cliquables
+  vers fiches projets, sources citées, copie, feedback).
+
+## Licence
+Projet de démonstration — données 100 % synthétiques. Licence à définir
+(MIT recommandé pour un portfolio ; confidentiel si usage interne entreprise).
