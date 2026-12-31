@@ -1,6 +1,23 @@
+---
+title: Internal Mobility Recommender
+emoji: 🧭
+colorFrom: blue
+colorTo: teal
+sdk: docker
+app_port: 8000
+pinned: false
+license: mit
+short_description: Moteur de recommandation mobilité interne + assistant IA grounded
+---
+
 # internal-mobility-recommender
 
 [![CI](https://github.com/ilhamilha-creator/internal-mobility-recommender/actions/workflows/ci.yml/badge.svg)](https://github.com/ilhamilha-creator/internal-mobility-recommender/actions)
+
+> **Démo live** : espace Hugging Face Spaces — l'app complète (API + ML +
+> frontend + assistant IA) tourne dans un seul container Docker.
+> Variables d'environnement : `LLM_API_KEY` (secret, pour Groq), `PORT`
+> (injecté par HF).
 
 Moteur intelligent de mobilité interne, d'upskilling et de matching de projets
 internes — HR Tech / EdTech B2B. Pipeline de recommandation 2 étapes

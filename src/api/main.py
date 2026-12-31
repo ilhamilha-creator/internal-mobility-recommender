@@ -676,3 +676,11 @@ def chat_thread_delete(thread_id: int, owner: str | None = None,
     if not opsdb.chat_delete_thread(thread_id, own):
         raise HTTPException(404, "unknown thread")
     return {"ok": True}
+
+
+# --- Static SPA (production build web/dist) — same-origin so /api is relative.
+# Must stay last: API routes are matched first, this only catches the rest.
+_web_dist = Path("web/dist")
+if _web_dist.exists():
+    from fastapi.staticfiles import StaticFiles
+    app.mount("/", StaticFiles(directory=str(_web_dist), html=True), name="web")
