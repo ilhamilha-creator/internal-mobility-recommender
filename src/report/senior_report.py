@@ -225,6 +225,23 @@ segment, la calibrabilité des probabilités, la vérifiabilité des
 explications, la robustesse aux questions hors-scope et la traçabilité des
 décisions. Ce rapport traite chacun de ces axes avec des chiffres.</div>
 
+<h3>1.1 Nomenclature</h3>
+<table><tr><th>Symbole / terme</th><th>Définition</th></tr>
+<tr><td class="mono">u, i</td><td>utilisateur, item (projet ou formation)</td></tr>
+<tr><td class="mono">NDCG@K, Recall@K, MRR</td><td>métriques de ranking standard (gain cumulé actualisé normalisé, rappel, rang réciproque moyen)</td></tr>
+<tr><td class="mono">ALS</td><td>Alternating Least Squares — factorisation matricielle implicite</td></tr>
+<tr><td class="mono">LightGCN</td><td>Graph Convolutional Network allégé (propagation sans transformation)</td></tr>
+<tr><td class="mono">Two-Tower</td><td>double encodeur MLP user/item avec loss contrastive InfoNCE</td></tr>
+<tr><td class="mono">SASRec</td><td>Self-Attentive Sequential Recommendation — attention causale sur trajectoires</td></tr>
+<tr><td class="mono">DCN-v2</td><td>Deep &amp; Cross Network v2 — croisement feature-wise + MLP profond</td></tr>
+<tr><td class="mono">LinUCB</td><td>Linear Upper Confidence Bound — bandit contextuel (exploration/exploitation)</td></tr>
+<tr><td class="mono">MMR</td><td>Maximal Marginal Relevance — re-ranking diversité/pertinence</td></tr>
+<tr><td class="mono">ECE</td><td>Expected Calibration Error — écart entre confiance et fréquence observée</td></tr>
+<tr><td class="mono">IPS / DR</td><td>Inverse Propensity Scoring / Doubly Robust — estimateurs contrefactuels hors-ligne</td></tr>
+<tr><td class="mono">PSI</td><td>Population Stability Index — mesure de dérive de distribution</td></tr>
+<tr><td class="mono">RAG</td><td>Retrieval-Augmented Generation — génération contrainte par des faits récupérés</td></tr>
+</table>
+
 <!-- ============================ 2. CONTEXTE ============================ -->
 <h2>2. Contexte et problématique</h2>
 <h3>2.1 Le problème métier</h3>
@@ -395,12 +412,51 @@ signal différent :</p>
 <tr><td><b>Two-Tower</b></td><td>Encoders MLP user/item + InfoNCE</td><td>Meilleur retrieval dense (composante majeure du 0,631)</td><td class="mono">MLP 128→64, T=0.07, 25 ep, bs 512</td></tr>
 <tr><td><b>SASRec</b></td><td>Attention causale sur séquences d'interactions (max 40)</td><td>Modélise la dynamique temporelle ; NDCG 0,630 seul</td><td class="mono">d=64, 2 couches, 2 têtes, 20 ep, drop 0.1</td></tr>
 </table>
-<div class="eq">score_ensemble(u,i) = Σ<sub>m</sub> z( score<sub>m</sub>(u,i) ) &nbsp;/&nbsp; n<sub>modèles</sub></div>
-<p>La fusion par z-score (moyenne des scores normalisés par modèle) est
-volontairement simple et robuste : elle ne suppose pas que les échelles de
-score sont comparables entre un modèle à factorisation (ALS) et un modèle à
-attention (SASRec). Le nombre de candidats transmis au ranking est
-n<sub>candidates</sub> = {cfg['retrieval']['n_candidates']}.</p>
+<div class="eq">score_ensemble(u,i) = (1/M) · Σ<sub>m=1..M</sub>
+  ( score<sub>m</sub>(u,i) − μ<sub>m</sub> ) / σ<sub>m</sub></div>
+<p>La fusion par <b>z-score</b> (moyenne des scores normalisés par moyenne et
+écart-type de chaque modèle sur le catalogue) est volontairement simple et
+robuste : elle ne suppose pas que les échelles de score sont comparables
+entre un modèle à factorisation (ALS, sortie ≈ scalaire de similarité) et un
+modèle à attention (SASRec, sortie ≈ logit de ranking). Le nombre de
+candidats transmis au ranking est n<sub>candidates</sub> =
+{cfg['retrieval']['n_candidates']}.</p>
+
+<h3>6.1 ALS — factorisation implicite pondérée</h3>
+<p>La matrice d'interactions est transformée en signaux implicites pondérés
+par la confiance c<sub>ui</sub> = 1 + α·r<sub>ui</sub> (r = poids de
+l'événement : vue 1, clic 3, candidature 8, complétion 12, affectation 15,
+échec −5). Le modèle factorise P<sub>ui</sub> ≈ p<sub>u</sub>·q<sub>i</sub><sup>T</sup>
+par moindres carrés alternés (12 itérations, régularisation 0,08,
+facteurs 64). ALS est la référence « classique » de l'ablation — il fixe le
+plancher collaborative que les modèles plus riches doivent battre.</p>
+
+<h3>6.2 LightGCN — propagation sur graphe hétérogène</h3>
+<p>Le graphe U–I–C (utilisateurs ↔ items ↔ compétences) est propagé sur
+<b>3 couches</b> sans transformation de features ni dropout — la simplification
+proposée par He et al. (2020) : e<sup>(k+1)</sup> = D<sup>−1/2</sup> A D<sup>−1/2</sup>
+e<sup>(k)</sup>, l'embedding final étant la moyenne des couches. 40 époques,
+5 négatifs par positif, lr 5e-3. À cette échelle (graphe clairsemé,
+42 k interactions pour 1 400×520 paires), LightGCN sous-performe le
+Two-Tower — enseignement documenté honnêtement, il contribue néanmoins à la
+diversité de la fusion.</p>
+
+<h3>6.3 Two-Tower — retrieval dense contrastif</h3>
+<p>Deux MLP (user : compétences+niveau+ancienneté ; item : compétences
+requises+type) projettent dans un espace 64-d, alignés par loss
+<b>InfoNCE</b> à température τ={cfg['models']['tower']['temp']} sur batch de
+{cfg['models']['tower']['batch_size']} paires, 25 époques. C'est le
+composant le plus déterminant du retrieval : il apprend une métrique
+métrique de similarité « apprenante » plutôt qu'une similarité de
+compétences figée.</p>
+
+<h3>6.4 SASRec — attention causale séquentielle</h3>
+<p>Chaque trajectoire utilisateur (séquence ordonnée d'interactions, max_len
+{cfg['models']['sasrec']['max_len']}) est encodée par {cfg['models']['sasrec']['n_layers']}
+couches de self-attention causelle (masque triangulaire inférieur, {cfg['models']['sasrec']['n_heads']}
+têtes, d={cfg['models']['sasrec']['d_model']}, dropout {cfg['models']['sasrec']['dropout']}).
+SASRec capture la <b>dynamique</b> — « après ce projet, l'utilisateur a
+postulé à… » — là où les modèles bag-of-features sont statiques. 20 époques.</p>
 
 <!-- ============================ 7. RANKING ============================ -->
 <h2>7. Ranking multi-tâches et calibration</h2>
@@ -413,7 +469,12 @@ produit trois probabilités par paire (utilisateur, item) :</p>
 <li>P(succès d'affectation) — tête suc</li>
 </ul>
 <p>Architecture : 3 couches de croisement + MLP profond 128→64, 15 époques,
-{cfg['models']['dcn']['batch_size']} paires/ batch, 45 393 paires d'entraînement.</p>
+{cfg['models']['dcn']['batch_size']} paires/batch, 45 393 paires
+d'entraînement. Le mécanisme de croisement produit des interactions
+feature-wise explicites : à la couche l, x<sub>l+1</sub> = x<sub>0</sub> ⊙
+(W<sub>l</sub>x<sub>l</sub> + b<sub>l</sub>) + x<sub>l</sub>, tandis que la
+branche profonde apprend les non-linéarités résiduelles — la combinaison
+couvre à la fois les croisements d'ordre 2-3 et les interactions profondes.</p>
 <h3>7.2 Calibration isotonic</h3>
 <p>Les probabilités brutes sont recalibrées par <b>régression isotone</b> sur la
 seule partition validation (jamais le test), puis évaluées par ECE :</p>
@@ -434,17 +495,25 @@ probabilités calibrées sont irremplaçables pour l'explicabilité décisionnel
 <h2>8. Exploration, diversité et équité</h2>
 <h3>8.1 LinUCB par slots</h3>
 <p>Plutôt qu'un bonus additif (qui détruisait le ranking : NDCG ≈ 0,12 en
-expérience), l'exploration est appliquée <b>par slots bornés</b> de la liste :
-chaque slot alloue un budget d'incertitude LinUCB (α={cfg['rerank']['linucb_alpha']},
-dimension 12) aux items sous-exposés. Résultat : exploration quasi gratuite
-(NDCG 0,629 vs 0,630 sans) avec coverage@10 en hausse (0,877 vs 0,787).</p>
+expérience), l'exploration est appliquée <b>par slots bornés</b> de la liste.
+Le bandit LinUCB maintient par item une matrice d'incertitude A<sub>i</sub>
+et un vecteur de récompenses b<sub>i</sub> ; le score d'exploration est :</p>
+<div class="eq">UCB(i) = θ̂<sub>i</sub><sup>T</sup>x + α·√( x<sup>T</sup>A<sub>i</sub><sup>−1</sup>x ),&nbsp;&nbsp; α = {cfg['rerank']['linucb_alpha']}</div>
+<p>Chaque slot de la liste se voit allouer un budget d'incertitude — les
+items sous-exposés (faible A<sub>i</sub>) reçoivent un bonus proportionnel
+à leur variance estimée, jamais au-delà du slot. Résultat : exploration
+quasi gratuite (NDCG 0,629 vs 0,630 sans) avec coverage@10 en hausse
+(0,877 vs 0,787).</p>
 <h3>8.2 MMR + quota « tremplin »</h3>
-<p>Le re-ranking final combine Maximal Marginal Relevance
-(λ={cfg['rerank']['mmr_lambda']}) pour la diversité intra-liste et un quota
-minimal de {int(cfg['rerank']['tremplin_quota']*100)} % de projets
-« tremplin » (projets à fort potentiel, faible popularité) par liste. Le
-coût mesuré est explicite : NDCG@10 0,629 → 0,536, en échange d'un recall@10
-record (0,712) et d'une exposition équitable — trade-off quantifié, pas subi.</p>
+<p>Le re-ranking final combine Maximal Marginal Relevance : à chaque pas, on
+sélectionne l'item maximisant</p>
+<div class="eq">λ·sim(u,i) − (1−λ)·max<sub>j∈S</sub> sim(i,j),&nbsp;&nbsp; λ = {cfg['rerank']['mmr_lambda']}</div>
+<p>où S est l'ensemble déjà sélectionné — le second terme pénalise la
+redondance intra-liste. S'ajoute un quota minimal de
+{int(cfg['rerank']['tremplin_quota']*100)} % de projets « tremplin » (fort
+potentiel, faible popularité) par liste. Le coût mesuré est explicite :
+NDCG@10 0,629 → 0,536, en échange d'un recall@10 record (0,712) et d'une
+exposition équitable — trade-off quantifié, pas subi.</p>
 <h3>8.3 Mesure d'équité</h3>
 <p>Chaque évaluation produit des métriques par segment (NDCG@10 par site,
 ancienneté, genre simulé, cold/hot) + Gini des recommandations + taux de
@@ -464,9 +533,12 @@ de confiance à 95 %.</p>
 <p>Les politiques candidates sont évaluées par <b>IPS auto-normalisé</b> et
 <b>Doubly Robust</b> (Swaminathan &amp; Joachims, 2015) avec les propensions
 de logging enregistrées et un reward model = P(candidature) DCN-v2,
-{cfg['eval']['ope_n_bootstrap']} bootstrap. L'écart entre OPE et split
-offline est rapporté honnêtement — l'OPE sert à comparer des politiques
-entre elles, pas à prédire le trafic réel.</p>
+{cfg['eval']['ope_n_bootstrap']} bootstrap. L'estimateur DR combine la
+correction de propension et le reward model :</p>
+<div class="eq">V̂<sub>DR</sub> = (1/n)Σ [ r<sub>i</sub>/e<sub>i</sub> −
+  (π<sub>θ</sub>(i)/e<sub>i</sub> − 1)·q̂(x,i) ]</div>
+<p>L'écart entre OPE et split offline est rapporté honnêtement — l'OPE sert
+à comparer des politiques entre elles, pas à prédire le trafic réel.</p>
 <h3>9.4 Tests automatisés comme garde-fous</h3>
 <ul>
 <li><span class="mono">test_no_leakage.py</span> — preuve formelle d'absence de fuite temporelle.</li>
@@ -505,6 +577,19 @@ choix assumé et mesuré, justifié par le quota tremplin et le recall maximal.<
 lorsque le reward model est mal calibré — l'IPS-SN est plus stable ici. Ces
 chiffres comparent des politiques entre elles ; ils ne prédisent pas le
 trafic réel sans A/B test.</div>
+<h3>10.3 Complexité et latence de serving</h3>
+<table><tr><th>Composant</th><th>Coût</th><th>Latence mesurée (API)</th></tr>
+<tr><td>Retrieval (index numpy exact, 520 items)</td><td>O(n_items · d) par requête — trivial à cette échelle ; FAISS HNSW prévu au-delà de ~10⁵ items</td><td>≈ 1-3 ms</td></tr>
+<tr><td>Ensemble + LinUCB + MMR</td><td>O(k · n_cand) avec k=10 slots bornés</td><td>≈ 2-5 ms</td></tr>
+<tr><td>DCN-v2 (inférence probabilités)</td><td>O(batch · params) — batch 1 utilisateur</td><td>≈ 5-15 ms</td></tr>
+<tr><td>Cache precompute top-200</td><td>lookup O(1) — cold path rare</td><td>≈ 1 ms (hit)</td></tr>
+<tr><td>Assistant IA (intent + faits + LLM + validation)</td><td>1 appel LLM ≤ 30 s timeout ; latence dominée par le provider</td><td>≈ 1,3-2,3 s (Groq)</td></tr>
+</table>
+<p class="small">Les artefacts totalisent ~27 Mo (npz/pt) chargés en mémoire
+au démarrage — cold start ≈ 30-60 s sur CPU mutualisé, puis serving chaud.
+C'est le profil attendu d'un déploiement « edge / demo » ; en production,
+le precompute batch + cache Redis + feature store sont les points
+d'extension prévus (§14, §18).</p>
 
 <!-- ============================ 11. EQUITE/EXPL ============================ -->
 <h2 class="pagebreak">11. Équité et explicabilité</h2>
@@ -592,6 +677,7 @@ FR/EN, accessibilité (fallback liste pour le graphe, contrastes AA) :</p>
 {_screen('03_assistant.png', 'Fig. 3 — Assistant conversationnel : historique persistant, réponses sourcées, IDs cliquables, feedback.')}
 {_screen('04_lab.png', 'Fig. 4 — Vue Labo ML : ablation, métriques par segment, drift, audit trail.')}
 {_screen('05_project.png', 'Fig. 5 — Fiche projet : compétences requises, formations associées, candidats classés.')}
+{_screen('06_chat_maroc.png', 'Fig. 6 — Assistant : réponse grounded citant les segments marocains (Casablanca, Rabat, Remote) avec sources et métriques d\'équité.')}
 
 <!-- ============================ 14. OPS ============================ -->
 <h2 class="pagebreak">14. Ops, fiabilité et monitoring</h2>
