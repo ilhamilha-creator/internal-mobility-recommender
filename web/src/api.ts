@@ -1,4 +1,6 @@
-const BASE = ''
+// Empty = same-origin (prod single-container / vite proxy in dev).
+// Set VITE_API_URL at build time to point at a remote backend (e.g. HF Space).
+const BASE = (import.meta.env.VITE_API_URL as string | undefined) ?? ''
 
 async function get<T>(path: string): Promise<T> {
   const r = await fetch(`${BASE}${path}`)
