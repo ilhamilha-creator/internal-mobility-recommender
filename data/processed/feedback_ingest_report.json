@@ -1,0 +1,9 @@
+{
+  "added": 4,
+  "total_interactions": 42793,
+  "feedback_in_train": 4,
+  "unknown_item": 0,
+  "ignored_label": 0,
+  "already_ingested": 0,
+  "note": "feedback rows appended with train=True; val/test holdout frozen"
+}

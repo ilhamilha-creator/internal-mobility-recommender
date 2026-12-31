@@ -1,0 +1,6 @@
+{
+  "model": "linucb",
+  "alpha": 0.05,
+  "n_pairs": 13393,
+  "dim": 12
+}

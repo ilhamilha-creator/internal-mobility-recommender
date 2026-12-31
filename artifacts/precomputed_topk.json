@@ -1,0 +1,5 @@
+{
+  "n": 200,
+  "users": 1400,
+  "file": "precomputed_topk.npz"
+}

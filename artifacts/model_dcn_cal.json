@@ -1,0 +1,21 @@
+{
+  "method": "isotonic",
+  "fit_split": "val",
+  "heads": {
+    "p_app": {
+      "n": 6418,
+      "ece_raw": 0.1775,
+      "ece_cal": 0.0007
+    },
+    "p_comp": {
+      "n": 6418,
+      "ece_raw": 0.0074,
+      "ece_cal": 0.0
+    },
+    "p_suc": {
+      "n": 824,
+      "ece_raw": 0.614,
+      "ece_cal": 0.001
+    }
+  }
+}

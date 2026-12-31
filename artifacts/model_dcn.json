@@ -1,0 +1,5 @@
+{
+  "model": "dcnv2",
+  "in_dim": 12,
+  "n_pairs": 45393
+}

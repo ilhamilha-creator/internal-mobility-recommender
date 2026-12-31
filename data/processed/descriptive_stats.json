@@ -1,0 +1,73 @@
+{
+  "generated_at": "2026-12-21T14:24:08.520721+00:00",
+  "seed": 42,
+  "counts": {
+    "competences": 120,
+    "competence_links": 189,
+    "formations": 160,
+    "projects": 360,
+    "collaborators": 1400,
+    "interactions": 42789,
+    "affectations": 5556
+  },
+  "interactions": {
+    "event_counts": {
+      "view": 21089,
+      "click": 10524,
+      "application": 5022,
+      "assignment_success": 4250,
+      "assignment_failure": 662,
+      "assignment_partial": 644,
+      "formation_completion": 598
+    },
+    "date_min": "2024-01-01",
+    "date_max": "2025-12-30",
+    "interactions_per_user_mean": 32.990747879722434,
+    "interactions_per_user_std": 13.926224511583692,
+    "gini_interactions_per_user": 0.23204599759775824,
+    "gini_project_popularity": 0.7180055660451576,
+    "cold_users": 197,
+    "cold_projects": 0,
+    "tremplin_projects": 64
+  },
+  "segments": {
+    "by_site": {
+      "Remote": 445,
+      "Casablanca": 460,
+      "Rabat": 495
+    },
+    "by_seniority": {
+      "6ans+": 1022,
+      "2-6ans": 252,
+      "<2ans": 126
+    },
+    "by_gender": {
+      "F": 478,
+      "M": 465,
+      "NB": 457
+    }
+  },
+  "split": {
+    "train": {
+      "n": 29952,
+      "t_min": 1704068798,
+      "t_max": 1748195711,
+      "users": 1274,
+      "items": 520
+    },
+    "val": {
+      "n": 6418,
+      "t_min": 1748195892,
+      "t_max": 1757630708,
+      "users": 1200,
+      "items": 481
+    },
+    "test": {
+      "n": 6419,
+      "t_min": 1757633354,
+      "t_max": 1767136432,
+      "users": 1205,
+      "items": 483
+    }
+  }
+}

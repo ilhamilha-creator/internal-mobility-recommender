@@ -1,0 +1,5 @@
+{
+  "model": "sasrec",
+  "d_model": 64,
+  "n_seq": 1274
+}

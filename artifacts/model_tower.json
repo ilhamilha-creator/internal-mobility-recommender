@@ -1,0 +1,5 @@
+{
+  "model": "two_tower",
+  "dim": 64,
+  "n_pairs": 8358
+}

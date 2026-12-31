@@ -4,14 +4,11 @@ __pycache__/
 .venv/
 venv/
 node_modules/
-dist/
 data/raw/
-data/processed/*
-!data/processed/.gitkeep
-artifacts/
+# NOTE: artifacts/ + data/processed/ + web/dist ARE committed — required for
+# one-click deploys (HF Spaces / Render build from git, no training at build).
 mlruns/
 experiments/
-web/dist/
 *.egg-info/
 .pytest_cache/
 report/out/

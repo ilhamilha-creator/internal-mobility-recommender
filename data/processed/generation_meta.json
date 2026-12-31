@@ -1,0 +1,18 @@
+{
+  "seed": 42,
+  "n_competences": 120,
+  "n_projects": 360,
+  "n_formations": 160,
+  "n_collaborators": 1400,
+  "n_interactions": 42789,
+  "n_affectations": 5556,
+  "event_counts": {
+    "view": 21089,
+    "click": 10524,
+    "application": 5022,
+    "assignment_success": 4250,
+    "assignment_failure": 662,
+    "assignment_partial": 644,
+    "formation_completion": 598
+  }
+}
