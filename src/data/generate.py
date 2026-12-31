@@ -196,7 +196,7 @@ def build_projects(cfg: dict, comps: pd.DataFrame, rng: np.random.Generator) -> 
             status="ouvert", is_tremplin=int(i in tremplin_idx),
             team_size=int(rng.integers(2, 8)),
             start_date=str(date(2025, 1, 1) + timedelta(days=int(rng.integers(0, 300)))),
-            end_date="", segment_site=str(rng.choice(["Paris", "Lyon", "Remote"])),
+            end_date="", segment_site=str(rng.choice(["Casablanca", "Rabat", "Remote"])),
             popularity=float(pop[i]),
             embedding=(emb / (np.linalg.norm(emb) + 1e-9)),
         ))
@@ -221,7 +221,7 @@ def build_collaborators(cfg: dict, comps: pd.DataFrame, rng: np.random.Generator
         rows.append(dict(
             collaborateur_id=f"USR-{i:04d}",
             name=f"Collaborateur {i:04d}",
-            site=str(rng.choice(["Paris", "Lyon", "Remote"])),
+            site=str(rng.choice(["Casablanca", "Rabat", "Remote"])),
             seniority_months=int(rng.integers(0, 240)),
             gender_sim=str(rng.choice(["F", "M", "NB"])),
             skills_level=levels,

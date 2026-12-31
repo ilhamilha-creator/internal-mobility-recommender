@@ -57,6 +57,9 @@ web:
 report:
 	$(PY) -m src.report.generate --config config/config.yaml
 
+report-full:
+	$(PY) -m src.report.senior_report --config config/config.yaml
+
 calibrate:
 	$(PY) -m src.models.calibrate --config config/config.yaml
 
