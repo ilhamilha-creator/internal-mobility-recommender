@@ -1,0 +1,13 @@
+services:
+  api:
+    build:
+      context: .
+      dockerfile: docker/api.Dockerfile
+    ports: ["8000:8000"]
+    volumes: ["./artifacts:/app/artifacts", "./data:/app/data", "./experiments:/app/experiments"]
+  web:
+    build:
+      context: ./web
+      dockerfile: ../docker/web.Dockerfile
+    ports: ["5173:80"]
+    depends_on: [api]

@@ -1,0 +1,102 @@
+# Global project configuration — internal mobility recommender.
+seed: 42
+
+paths:
+  data_dir: data
+  artifacts_dir: artifacts
+  experiments_dir: experiments
+
+data:
+  n_competences: 240        # hierarchical taxonomy, ~4 domains
+  n_formations: 160
+  n_projects: 360
+  n_collaborators: 1400
+  n_sites: 3
+  time_start: "2024-01-01"
+  time_end: "2025-12-31"
+  # corruption knobs (documented in DATA_CARD)
+  power_alpha: 1.15         # popularity power-law exponent
+  position_bias_beta: 0.35  # exposure decay per position
+  cold_user_frac: 0.15
+  cold_item_frac: 0.10
+  drift_regimes: 3
+  n_interactions_target: 120000
+  propensity_temperature: 0.7
+
+split:
+  train_frac: 0.70
+  val_frac: 0.15            # test = remainder (last regime)
+
+models:
+  embedding_dim: 64
+  als:
+    factors: 64
+    reg: 0.08
+    iterations: 12
+    confidence: 40.0
+  lightgcn:
+    layers: 3
+    epochs: 40
+    lr: 0.005
+    weight_decay: 0.0001
+    neg_samples: 5
+  tower:
+    user_hidden: [128, 64]
+    item_hidden: [128, 64]
+    epochs: 25
+    batch_size: 512
+    lr: 0.001
+    temp: 0.07
+  sasrec:
+    d_model: 64
+    n_heads: 2
+    n_layers: 2
+    max_len: 40
+    epochs: 20
+    lr: 0.001
+    dropout: 0.1
+  dcn:
+    cross_layers: 3
+    deep_layers: [128, 64]
+    epochs: 15
+    lr: 0.001
+    batch_size: 1024
+
+retrieval:
+  n_candidates: 200
+  faiss_metric: inner_product   # on L2-normalized embeddings
+
+rerank:
+  linucb_alpha: 0.05
+  mmr_lambda: 0.15
+  tremplin_quota: 0.10          # min share of tremplin projects per list (when available)
+  top_k: 10
+
+eval:
+  ks: [5, 10, 20]
+  n_bootstrap: 500
+  n_seeds: 3
+  ope_n_bootstrap: 300
+
+api:
+  host: 0.0.0.0
+  port: 8000
+  default_role: collaborator    # collaborator | manager | ml
+  auth_required: false          # true in prod: requires X-API-Key on gated endpoints
+  rate_limit_per_minute: 600    # per-IP token bucket
+  # prod keys (or env RECSYS_API_KEYS="key:role,..."):
+  # keys:
+  #   "change-me-manager": manager
+  #   "change-me-ml": ml
+
+llm:
+  enabled: true                  # set false → pure template answers (zero LLM dep)
+  provider: openai_compat        # openai_compat (Groq/xAI/OpenAI) | ollama (local, prod default)
+  base_url: https://api.groq.com/openai/v1  # Groq — fast + free tier, OpenAI-compatible
+  model: openai/gpt-oss-120b      # Groq model id (see /models); qwen/qwen3.8-27b alt.
+  api_key_env: LLM_API_KEY       # env var only — never commit keys
+  timeout_s: 30
+  # For local Ollama instead: provider=ollama, base_url=http://localhost:11434,
+  # model=qwen2.5:3b (no key needed, data never leaves the machine).
+  # The LLM only rephrases VERIFIED facts from our ML stack — it never
+  # recommends nor invents. Answers are re-validated (IDs must exist in facts).

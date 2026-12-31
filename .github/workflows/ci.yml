@@ -1,0 +1,16 @@
+name: ci
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -e ".[dev]" torch --index-url https://download.pytorch.org/whl/cpu || true
+      - run: pip install -e ".[dev]"
+      - run: python -m src.data.generate --config config/config.yaml
+      - run: python -m src.data.split --config config/config.yaml
+      - run: python -m src.features.build --config config/config.yaml
+      - run: python -m src.eval.baselines --config config/config.yaml
+      - run: pytest tests/test_metrics.py tests/test_no_leakage.py tests/test_explain.py

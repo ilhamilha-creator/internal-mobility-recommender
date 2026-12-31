@@ -1,0 +1,21 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root { color-scheme: dark; }
+html, body, #root { height: 100%; }
+body {
+  @apply bg-ink-950 text-text-primary font-sans antialiased;
+}
+.light body, .light {
+  color-scheme: light;
+}
+.card {
+  @apply bg-ink-900 border border-ink-700/60 rounded-2xl p-5;
+}
+.light .card { @apply bg-white border-slate-200; }
+.skeleton {
+  @apply animate-pulse rounded-lg bg-ink-700/50;
+}
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-thumb { @apply bg-ink-700 rounded-full; }
